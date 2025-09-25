@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quiz – Introdução ao Desenvolvimento de Software</title>
+  <style>
+    :root{--bg:#0b1020;--card:#111935;--muted:#9fb0ff;--accent:#7aa2ff;--good:#2ecc71;--bad:#ff6b6b;--text:#e9ecff}
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Inter,Arial,sans-serif;background:linear-gradient(135deg,#0b1020,#0f1834 60%,#0b1020);color:var(--text);display:grid;place-items:center}
+    .app{width:min(920px,94vw);}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);border-radius:20px;box-shadow:0 20px 50px rgba(0,0,0,.35);padding:24px}
+    h1{font-size:clamp(22px,2.4vw,28px);margin:0 0 8px}
+    .sub{color:#bfc8ff;font-weight:500;margin:0 0 18px}
+
+    .progress{height:10px;background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden;margin:16px 0 22px}
+    .bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),#b07cff);transition:width .4s ease}
+
+    .q{font-size:clamp(18px,2.2vw,22px);margin:0 0 16px}
+    .grid{display:grid;gap:12px}
+    .opt{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);border-radius:14px;cursor:pointer;transition:.18s ease}
+    .opt:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.28)}
+    .opt:focus-visible{outline:3px solid var(--accent)}
+    .opt input{accent-color:var(--accent)}
+    .opt.correct{border-color:rgba(46, 204, 113,.6);background:rgba(46, 204, 113,.08)}
+    .opt.wrong{border-color:rgba(255,107,107,.6);background:rgba(255,107,107,.08)}
+
+    .actions{display:flex;gap:12px;justify-content:flex-end;margin-top:18px}
+    button{border:0;border-radius:12px;padding:12px 16px;font-weight:700;color:#0c132b;background:var(--muted);cursor:pointer}
+    button.primary{background:var(--accent);color:#06102a}
+    button.ghost{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,.18)}
+    button[disabled]{opacity:.5;cursor:not-allowed}
+
+    .explain{margin-top:12px;color:#d7ddff}
+    .pill{display:inline-flex;align-items:center;gap:8px;border:1px dashed rgba(255,255,255,.25);padding:8px 12px;border-radius:999px;font-size:14px;color:#c5d0ff}
+
+    /* resultado */
+    .result{display:none;text-align:center;padding:40px 16px}
+    .result.show{display:block}
+    .score{font-size:clamp(32px,6vw,54px);font-weight:900;margin:10px 0}
+    .badge{display:inline-block;margin-top:10px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+
+    /* responsividade mínima para iframes no Rise */
+    @media (max-width:520px){.opt{padding:12px} .actions{flex-direction:column;align-items:stretch}}
+  </style>
+</head>
+<body>
+  <main class="app card" role="application" aria-label="Quiz de Introdução ao Desenvolvimento de Software">
+    <h1>Quiz – Introdução ao Desenvolvimento de Software</h1>
+    <p class="sub">Responda às questões e veja o feedback imediato. Seu progresso é salvo neste dispositivo.</p>
+
+    <div class="progress" aria-hidden="true"><div class="bar" id="bar"></div></div>
+
+    <section id="quiz"></section>
+
+    <section id="result" class="result" aria-live="polite" aria-atomic="true">
+      <h2>Resultado</h2>
+      <div class="score" id="score">0/0</div>
+      <div class="badge" id="badge"></div>
+      <div class="actions" style="justify-content:center;margin-top:22px">
+        <button class="ghost" id="retry">Refazer quiz</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  // --- Banco de questões (exemplo) ---
+  const QUESTIONS = [
+    {
+      id: 'q1',
+      prompt: 'Qual é a ordem típica do ciclo de desenvolvimento de software?',
+      options: [
+        'Implementação → Testes → Análise de requisitos → Manutenção → Projeto',
+        'Análise de requisitos → Projeto → Implementação → Testes → Manutenção',
+        'Projeto → Implementação → Manutenção → Testes → Análise de requisitos',
+        'Análise de requisitos → Implementação → Projeto → Testes → Manutenção'
+      ],
+      answer: 1,
+      explain: 'Uma sequência comum é: requisitos → projeto → implementação → testes → manutenção (modelo em cascata). Em métodos ágeis, as fases se repetem em ciclos curtos.'
+    },
+    {
+      id: 'q2',
+      prompt: 'O que é um algoritmo?',
+      options: [
+        'Um conjunto de dados armazenados em memória',
+        'Um diagrama UML para modelar classes',
+        'Uma sequência finita de passos para resolver um problema',
+        'Um erro de programação que impede a execução'
+      ],
+      answer: 2,
+      explain: 'Algoritmo é uma sequência definida, finita e ordenada de passos para atingir um objetivo (ex.: receita de bolo, instruções de cálculo).'
+    },
+    {
+      id: 'q3',
+      prompt: 'Em controle de versão (Git), o que é um *commit*?',
+      options: [
+        'Uma cópia dos arquivos para a nuvem',
+        'Um registro de alterações com mensagem que descreve a mudança',
+        'Um conflito entre duas versões de um arquivo',
+        'Um ambiente isolado para testar código'
+      ],
+      answer: 1,
+      explain: 'Commit é um ponto no histórico que guarda as mudanças aplicadas e uma mensagem explicativa; facilita rastreabilidade e colaboração.'
+    },
+    {
+      id: 'q4',
+      prompt: 'Qual prática melhora a qualidade do código e facilita manutenção?',
+      options: [
+        'Nomes de variáveis curtos e genéricos',
+        'Testes automatizados e revisão por pares (code review)',
+        'Comentar todo o código após terminar o projeto',
+        'Evitar usar controle de versão para reduzir burocracia'
+      ],
+      answer: 1,
+      explain: 'Testes automatizados e code review ajudam a detectar problemas cedo, padronizar estilo e compartilhar conhecimento na equipe.'
+    }
+  ];
+
+  // --- Utilidades ---
+  const storageKey = 'rise-quiz-intro-dev-v1';
+  const shuffle = arr => arr.map(a=>[Math.random(),a]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
+
+  function saveProgress(state){ localStorage.setItem(storageKey, JSON.stringify(state)); }
+  function loadProgress(){ try{ return JSON.parse(localStorage.getItem(storageKey))||null }catch{ return null } }
+  function resetProgress(){ localStorage.removeItem(storageKey); }
+
+  // --- Renderização ---
+  const quizEl = document.getElementById('quiz');
+  const resultEl = document.getElementById('result');
+  const bar = document.getElementById('bar');
+  const retryBtn = document.getElementById('retry');
+
+  let state = loadProgress() || {
+    order: shuffle(QUESTIONS.map(q=>q.id)),
+    answers: {},
+    completed: false
+  };
+
+  function setProgress(){
+    const total = QUESTIONS.length;
+    const answered = Object.keys(state.answers).length;
+    bar.style.width = ((answered/total)*100).toFixed(0)+'%';
+  }
+
+  function getQuestionById(id){ return QUESTIONS.find(q=>q.id===id); }
+
+  function renderQuestion(idx){
+    const qid = state.order[idx];
+    const data = getQuestionById(qid);
+    if(!data) return;
+
+    const selected = state.answers[qid]?.choice ?? null;
+    const answered = selected!==null && selected!==undefined;
+
+    quizEl.innerHTML = `
+      <div class="pill">Questão ${idx+1} de ${QUESTIONS.length}</div>
+      <h2 class="q">${data.prompt}</h2>
+      <div class="grid" role="listbox" aria-label="Alternativas">
+        ${data.options.map((opt,i)=>{
+          const role = 'option';
+          const selectedAttr = selected===i ? 'aria-selected="true"' : 'aria-selected="false"';
+          return `
+            <label class="opt ${answered ? (i===data.answer?'correct': (selected===i?'wrong':'')) : ''}" tabindex="0" ${selectedAttr} data-idx="${i}">
+              <input type="radio" name="q-${qid}" value="${i}" ${selected===i?'checked':''} style="pointer-events:none" />
+              <span>${opt}</span>
+            </label>`;
+        }).join('')}
+      </div>
+      <div class="explain" ${answered?'' : 'style="display:none"'}>
+        ${answered ? (state.answers[qid].choice===data.answer ? '✅ Resposta correta.' : '❌ Resposta incorreta.') : ''}
+        <br>${data.explain}
+      </div>
+      <div class="actions">
+        <button class="ghost" id="prev" ${idx===0?'disabled':''}>Anterior</button>
+        <button class="primary" id="next">${idx===QUESTIONS.length-1 ? 'Finalizar' : (answered?'Próxima':'Confirmar')}</button>
+      </div>
+    `;
+
+    // Acessibilidade: clique/enter/space
+    quizEl.querySelectorAll('.opt').forEach(el=>{
+      el.addEventListener('click',()=>selectOption(qid, Number(el.dataset.idx)));
+      el.addEventListener('keydown',e=>{
+        if(e.key==='Enter'||e.key===' '){ e.preventDefault(); selectOption(qid, Number(el.dataset.idx)); }
+      });
+    });
+
+    quizEl.querySelector('#prev').onclick=()=>{
+      if(idx>0){ renderQuestion(idx-1); setProgress(); }
+    };
+    quizEl.querySelector('#next').onclick=()=>{
+      const hasAnswer = state.answers[qid]?.choice!==undefined;
+      if(!hasAnswer){
+        // se nada foi marcado, mantém a tela e exige confirmação
+        quizEl.querySelectorAll('.opt')[0].focus();
+        return;
+      }
+      if(idx===QUESTIONS.length-1){ finish(); }
+      else{ renderQuestion(idx+1); setProgress(); }
+    };
+
+    setProgress();
+  }
+
+  function selectOption(qid, idx){
+    const q = getQuestionById(qid);
+    const correct = idx===q.answer;
+    state.answers[qid] = { choice: idx, correct };
+    saveProgress(state);
+    renderQuestion(state.order.indexOf(qid));
+  }
+
+  function finish(){
+    state.completed = true; saveProgress(state);
+    const total = QUESTIONS.length;
+    const hits = Object.values(state.answers).filter(a=>a.correct).length;
+    const pct = Math.round((hits/total)*100);
+    let label = pct>=90? 'Excelente!'
+             : pct>=70? 'Muito bom!'
+             : pct>=50? 'Bom início, revise as explicações.'
+             : 'Recomendo revisar os conceitos e tentar novamente.';
+
+    document.getElementById('score').textContent = `${hits}/${total} (${pct}%)`;
+    document.getElementById('badge').textContent = label;
+
+    quizEl.innerHTML = '';
+    resultEl.classList.add('show');
+  }
+
+  retryBtn.onclick = ()=>{
+    resetProgress();
+    state = {
+      order: shuffle(QUESTIONS.map(q=>q.id)),
+      answers: {},
+      completed: false
+    };
+    resultEl.classList.remove('show');
+    renderQuestion(0);
+  };
+
+  // Inicialização
+  if(state.completed){ finish(); }
+  else{ renderQuestion(0); }
+  </script>
+  
+  <!-- =========================== -->
+  <!-- QUIZ VISUAL: COMPLETE O CÓDIGO (DRAG & DROP) -->
+  <!-- =========================== -->
+  <section class="app card" style="margin-top:24px" aria-label="Quiz Visual – Complete o Código">
+    <h2 style="margin-top:0">Quiz Visual – Complete o código</h2>
+    <p class="sub" style="margin:0 0 14px">Arraste os blocos para os espaços em branco para completar o trecho de código que imprime os números de <strong>0 a 4</strong> em Python.</p>
+
+    <!-- Canvas do código (SVG) com lacunas -->
+    <div id="vquiz" class="vquiz">
+      <svg viewBox="0 0 900 270" class="code-canvas" aria-label="Área do código com lacunas">
+        <defs>
+          <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="3" stdDeviation="4" flood-opacity="0.25" />
+          </filter>
+        </defs>
+        <!-- Linha 1: for _ in range(5): -->
+        <rect x="20" y="30" width="860" height="80" rx="12" ry="12" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.12)" />
+        <text x="40" y="80" fill="#e9ecff" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="28">/* Python */</text>
+
+        <!-- Slots -->
+        <!-- slot-for -->
+        <g class="slot" data-slot="for" transform="translate(220,48)">
+          <rect width="90" height="44" rx="10" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.28)" stroke-dasharray="6 6" />
+        </g>
+        <text x="318" y="78" font-size="28" fill="#e9ecff"> i </text>
+        <!-- slot-in -->
+        <g class="slot" data-slot="in" transform="translate(360,48)">
+          <rect width="80" height="44" rx="10" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.28)" stroke-dasharray="6 6" />
+        </g>
+        <!-- slot-range -->
+        <g class="slot" data-slot="range" transform="translate(460,48)">
+          <rect width="150" height="44" rx="10" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.28)" stroke-dasharray="6 6" />
+        </g>
+        <text x="622" y="78" font-size="28" fill="#e9ecff"> :</text>
+
+        <!-- Linha 2: print(i) -->
+        <rect x="60" y="140" width="820" height="90" rx="12" ry="12" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.12)" />
+        <!-- indent -->
+        <text x="80" y="198" font-size="28" fill="#e9ecff">··  </text>
+        <!-- slot-print -->
+        <g class="slot" data-slot="print" transform="translate(130,158)">
+          <rect width="140" height="44" rx="10" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.28)" stroke-dasharray="6 6" />
+        </g>
+        <text x="280" y="188" font-size="28" fill="#e9ecff"> ( i )</text>
+      </svg>
+
+      <!-- Peças arrastáveis -->
+      <div class="bank" aria-label="Banco de blocos arrastáveis">
+        <button class="chip" data-piece="for" draggable="true">for</button>
+        <button class="chip" data-piece="in" draggable="true">in</button>
+        <button class="chip" data-piece="range" draggable="true">range(5)</button>
+        <button class="chip" data-piece="print" draggable="true">print</button>
+        <!-- Distrações -->
+        <button class="chip ghost" data-piece="while" draggable="true">while</button>
+        <button class="chip ghost" data-piece="input" draggable="true">input()</button>
+      </div>
+
+      <div class="actions" style="justify-content:space-between">
+        <span class="pill" id="vstatus">Arraste as peças para as lacunas.</span>
+        <div style="display:flex;gap:10px">
+          <button class="ghost" id="vreset">Limpar</button>
+          <button class="primary" id="vcheck">Verificar</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <style>
+    .vquiz .code-canvas{width:100%;height:auto;border-radius:16px;filter:url(#shadow)}
+    .bank{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+    .chip{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#e9ecff;padding:10px 14px;border-radius:999px;cursor:grab;font-family:ui-monospace,monospace}
+    .chip:active{cursor:grabbing}
+    .chip.placed{opacity:.6;cursor:not-allowed}
+    .chip.ghost{opacity:.7}
+    .slot.filled rect{stroke:rgba(46,204,113,.7);fill:rgba(46,204,113,.12)}
+    .slot.error rect{stroke:rgba(255,107,107,.8);fill:rgba(255,107,107,.12)}
+  </style>
+
+  <script>
+    (function(){
+      const bank = document.querySelector('.bank');
+      const slots = Array.from(document.querySelectorAll('.slot'));
+      const status = document.getElementById('vstatus');
+      const resetBtn = document.getElementById('vreset');
+      const checkBtn = document.getElementById('vcheck');
+
+      // drag start
+      bank.addEventListener('dragstart', e=>{
+        const t = e.target.closest('.chip');
+        if(!t || t.classList.contains('placed')) return;
+        e.dataTransfer.setData('text/plain', t.dataset.piece);
+      });
+
+      // allow drop on SVG groups
+      slots.forEach(s=>{
+        s.addEventListener('dragover', e=>{ e.preventDefault(); });
+        s.addEventListener('drop', e=>{
+          e.preventDefault();
+          const piece = e.dataTransfer.getData('text/plain');
+          // já existe algo? permitir substituição
+          s.dataset.current = piece;
+          s.classList.add('filled');
+          s.classList.remove('error');
+          // marcar chip como colocado (uma única vez por peça correta)
+          const chip = bank.querySelector(`.chip[data-piece="${piece}"]`);
+          if(chip) chip.classList.add('placed');
+          renderLabels();
+        });
+      });
+
+      function renderLabels(){
+        // desenha o texto dentro dos slots usando foreignObject (fallback simples) via title
+        slots.forEach(s=>{
+          const piece = s.dataset.current;
+          // remove label antigo
+          const old = s.querySelector('text');
+          if(old) old.remove && old.remove();
+          if(piece){
+            const ns = 'http://www.w3.org/2000/svg';
+            const t = document.createElementNS(ns,'text');
+            t.setAttribute('x','12'); t.setAttribute('y','30');
+            t.setAttribute('fill','#e9ecff'); t.setAttribute('font-size','22'); t.setAttribute('font-family','ui-monospace, monospace');
+            t.textContent = piece === 'range' ? 'range(5)' : piece;
+            s.appendChild(t);
+          }
+        });
+      }
+
+      function verify(){
+        const expected = { for:'for', in:'in', range:'range', print:'print' };
+        let ok = true, filled = 0;
+        slots.forEach(s=>{
+          const key = s.dataset.slot; const cur = s.dataset.current;
+          if(cur){ filled++; }
+          const isRight = cur && expected[key] === cur;
+          s.classList.toggle('error', !isRight);
+          ok = ok && isRight;
+        });
+        if(filled<slots.length){ status.textContent = '⚠️ Preencha todas as lacunas antes de verificar.'; return; }
+        status.textContent = ok ? '✅ Perfeito! O código está correto.' : '❌ Há itens incorretos. Ajuste os blocos destacados em vermelho.';
+      }
+
+      function reset(){
+        slots.forEach(s=>{ delete s.dataset.current; s.classList.remove('filled','error'); while(s.querySelector('text')) s.querySelector('text').remove(); });
+        bank.querySelectorAll('.chip').forEach(c=>c.classList.remove('placed'));
+        status.textContent = 'Arraste as peças para as lacunas.';
+      }
+
+      checkBtn.addEventListener('click', verify);
+      resetBtn.addEventListener('click', reset);
+    })();
+  </script>
+
+</body>
+</html>
